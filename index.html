@@ -1,0 +1,685 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>PANTHER OCEAN V14</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#001522;color:white;font-family:Arial}
+canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+.panel{background:#031b2bd9;border:1px solid #4bdcff66;border-radius:12px;padding:11px;backdrop-filter:blur(8px)}
+#logo{position:absolute;top:15px;left:17px;font-size:23px;font-weight:900;letter-spacing:4px;text-shadow:0 0 20px #00cfff}
+#logo small{display:block;font-size:9px;color:#6ceaff;letter-spacing:3px;margin-top:4px}
+#stats{position:absolute;top:15px;right:15px;width:155px;font-size:11px;line-height:1.9}
+#mission{position:absolute;top:110px;left:15px;width:220px;font-size:12px}
+#mission b{color:#62eaff;letter-spacing:2px}
+#bar{height:5px;background:#244354;margin-top:8px;border-radius:8px;overflow:hidden}
+#fill{height:100%;width:0;background:#4fe5ff}
+#mapbox{position:absolute;right:15px;top:165px;width:190px;height:190px;border:1px solid #57ddff;border-radius:13px;overflow:hidden;background:#06435e}
+#map{width:100%;height:100%}
+#maplabel{position:absolute;top:7px;left:9px;font-size:9px;letter-spacing:2px}
+#notice{position:absolute;top:25%;left:50%;transform:translateX(-50%);background:#061b2bee;border:1px solid #51dfff;padding:12px 20px;border-radius:9px;opacity:0;transition:.3s;white-space:nowrap}
+#controls{position:absolute;left:15px;bottom:15px;font-size:11px;line-height:1.8}
+#buttons{position:absolute;right:12px;bottom:12px;display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;pointer-events:auto}
+button,select{background:#063149;color:white;border:1px solid #4bdcff;border-radius:8px;padding:9px;font-weight:bold}
+button:active{background:#08769b}
+#start{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:radial-gradient(ellipse,#07577a,#031a2c 60%,#010811)}
+#startbox{text-align:center;padding:20px;max-width:650px}
+#start h1{font-size:clamp(48px,12vw,100px);letter-spacing:10px;margin:0;text-shadow:0 0 35px #00dfff}
+#start h3{letter-spacing:5px;color:#5ceaff}
+#start p{line-height:1.8;color:#c6e9f5}
+#start button{padding:15px 30px;font-size:15px;margin-top:12px}
+#mobile{position:absolute;bottom:110px;left:10px;display:none;pointer-events:auto}
+#mobile button{width:47px;height:43px;margin:2px;touch-action:none}
+.center{text-align:center}
+@media(max-width:650px){
+ #logo{font-size:17px}
+ #stats{width:130px;font-size:9px}
+ #mission{width:160px;font-size:10px}
+ #mapbox{width:125px;height:125px;top:190px;right:7px}
+ #controls{display:none}
+ #mobile{display:block}
+ #buttons{right:4px;bottom:4px;gap:3px}
+ #buttons button,#buttons select{font-size:9px;padding:7px}
+}
+</style>
+</head>
+<body>
+
+<div id="start">
+ <div id="startbox">
+  <h1>PANTHER</h1>
+  <h3>OCEAN V14 · EXPANSIVE WORLD</h3>
+  <p>Explore a living ocean world. Discover tropical islands, sail your boat, walk as an adventurer and experience changing weather.</p>
+  <p>WASD — MOVE / DRIVE<br>SHIFT — RUN / BOOST<br>E — INTERACT<br>SPACE — JUMP<br>MOUSE DRAG — CAMERA</p>
+  <button id="startBtn">ENTER THE WORLD</button>
+ </div>
+</div>
+
+<div id="hud">
+ <div id="logo">PANTHER<small>OCEAN EXPLORER V14</small></div>
+ <div id="stats" class="panel">
+  <div>MODE: <span id="mode">BOAT</span></div>
+  <div>SPEED: <span id="speed">0</span></div>
+  <div>ISLANDS: <span id="islands">0</span></div>
+  <div>TREASURES: <span id="treasures">0</span></div>
+  <div>WEATHER: <span id="weatherText">SUNNY</span></div>
+  <div>TIME: <span id="time">08:00</span></div>
+ </div>
+ <div id="mission" class="panel">
+  <b>EXPLORATION MISSION</b>
+  <p id="missionText">Explore islands and discover hidden treasures.</p>
+  <div id="bar"><div id="fill"></div></div>
+ </div>
+ <div id="mapbox"><div id="maplabel">WORLD MAP</div><canvas id="map" width="300" height="300"></canvas></div>
+ <div id="notice"></div>
+ <div id="controls" class="panel">
+  W / S — FORWARD / BACK<br>
+  A / D — STEER / TURN<br>
+  SHIFT — BOOST / RUN<br>
+  E — ENTER / EXIT BOAT<br>
+  SPACE — JUMP<br>
+  MOUSE — CAMERA
+ </div>
+ <div id="mobile">
+  <div class="center"><button data-key="w">▲</button></div>
+  <div class="center"><button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button></div>
+  <div class="center"><button data-key="shift">RUN</button><button data-key="e">E</button></div>
+ </div>
+ <div id="buttons">
+  <button onclick="saveGame()">SAVE</button>
+  <button onclick="loadGame()">LOAD</button>
+  <button onclick="togglePause()">PAUSE</button>
+  <button onclick="interact()">INTERACT</button>
+  <select id="quality" onchange="setQuality(this.value)">
+   <option value="high">HIGH</option>
+   <option value="ultra">ULTRA</option>
+   <option value="cinematic">CINEMATIC</option>
+  </select>
+  <select onchange="setWeather(this.value)">
+   <option value="sunny">SUNNY</option>
+   <option value="cloudy">CLOUDY</option>
+   <option value="rain">RAIN</option>
+   <option value="fog">FOG</option>
+   <option value="storm">STORM</option>
+   <option value="night">NIGHT</option>
+  </select>
+ </div>
+</div>
+
+<script type="importmap">
+{
+ "imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"
+ }
+}
+</script>
+
+<script type="module">
+import * as THREE from "three";
+
+/* ENGINE */
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87c9e8);
+scene.fog=new THREE.FogExp2(0x87c9e8,.00035);
+
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,5000);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.1;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const hemi=new THREE.HemisphereLight(0xbde9ff,0x253b2d,1.7);
+scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffedcc,3);
+sun.position.set(-150,250,-100);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-180;
+sun.shadow.camera.right=180;
+sun.shadow.camera.top=180;
+sun.shadow.camera.bottom=-180;
+scene.add(sun);
+
+const clock=new THREE.Clock();
+
+/* SKY */
+const sky=new THREE.Mesh(
+ new THREE.SphereGeometry(4500,32,20),
+ new THREE.ShaderMaterial({
+  side:THREE.BackSide,
+  uniforms:{
+   top:{value:new THREE.Color(0x07517c)},
+   horizon:{value:new THREE.Color(0x9bd7ed)}
+  },
+  vertexShader:`varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec3 v;uniform vec3 top;uniform vec3 horizon;void main(){float h=clamp(v.y*.5+.5,0.,1.);vec3 c=mix(horizon,top,pow(h,.8));gl_FragColor=vec4(c,1.);}`
+ })
+);
+scene.add(sky);
+
+/* PROCEDURAL OCEAN */
+const waterGeo=new THREE.PlaneGeometry(4000,4000,220,220);
+waterGeo.rotateX(-Math.PI/2);
+const waterMat=new THREE.ShaderMaterial({
+ uniforms:{
+  time:{value:0},
+  deep:{value:new THREE.Color(0x003d63)},
+  shallow:{value:new THREE.Color(0x168da6)},
+  storm:{value:0}
+ },
+ vertexShader:`
+ uniform float time;
+ varying vec3 wp;
+ varying float height;
+ float waves(vec2 p){
+  return sin(p.x*.035+time*1.1)*.7+
+  sin(p.y*.052+time*.9)*.4+
+  sin((p.x+p.y)*.022+time*.8)*.65+
+  sin((p.x-p.y)*.065+time*1.5)*.17;
+ }
+ void main(){
+  vec3 p=position;
+  p.y+=waves(p.xz);
+  height=p.y;
+  vec4 w=modelMatrix*vec4(p,1.);
+  wp=w.xyz;
+  gl_Position=projectionMatrix*viewMatrix*w;
+ }`,
+ fragmentShader:`
+ uniform float time;
+ uniform vec3 deep;
+ uniform vec3 shallow;
+ uniform float storm;
+ varying vec3 wp;
+ varying float height;
+ float waves(vec2 p){
+  return sin(p.x*.035+time*1.1)*.7+
+  sin(p.y*.052+time*.9)*.4+
+  sin((p.x+p.y)*.022+time*.8)*.65+
+  sin((p.x-p.y)*.065+time*1.5)*.17;
+ }
+ void main(){
+  vec2 p=wp.xz;
+  float e=.5;
+  float dx=waves(p+vec2(e,0.))-waves(p-vec2(e,0.));
+  float dz=waves(p+vec2(0.,e))-waves(p-vec2(0.,e));
+  vec3 n=normalize(vec3(-dx,2.,-dz));
+  vec3 view=normalize(cameraPosition-wp);
+  vec3 light=normalize(vec3(-.5,.8,-.4));
+  vec3 halfv=normalize(light+view);
+  float spec=pow(max(dot(n,halfv),0.),100.);
+  float fres=pow(1.-max(dot(n,view),0.),3.);
+  float band=smoothstep(-1.,1.,height);
+  vec3 c=mix(deep,shallow,band*.4);
+  c=mix(c,vec3(.42,.72,.84),fres*.55);
+  c+=vec3(1.,.9,.72)*spec*.9;
+  c=mix(c,vec3(.1,.22,.3),storm*.55);
+  gl_FragColor=vec4(c,1.);
+ }`
+});
+const water=new THREE.Mesh(waterGeo,waterMat);
+water.position.y=-1;
+water.receiveShadow=true;
+scene.add(water);
+
+/* WORLD AND ISLANDS */
+const islands=[];
+const generated=new Set();
+const sandMat=new THREE.MeshStandardMaterial({color:0xe4d39b,roughness:1});
+const grassMat=new THREE.MeshStandardMaterial({color:0x477c3d,roughness:1});
+const rockMat=new THREE.MeshStandardMaterial({color:0x686b67,roughness:1});
+const barkMat=new THREE.MeshStandardMaterial({color:0x67452b});
+const leafMat=new THREE.MeshStandardMaterial({color:0x236d3b,roughness:.9});
+
+function makeTree(parent,x,z,s=1){
+ const tree=new THREE.Group();
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25*s,.4*s,5*s,7),barkMat);
+ trunk.position.y=2.5*s;
+ trunk.castShadow=true;
+ tree.add(trunk);
+ for(let i=0;i<5;i++){
+  const leaf=new THREE.Mesh(new THREE.ConeGeometry(1.1*s,5*s,5),leafMat);
+  leaf.position.set(Math.cos(i*1.256)*1.1*s,4.4*s,Math.sin(i*1.256)*1.1*s);
+  leaf.rotation.z=.75;
+  leaf.rotation.y=i*1.256;
+  leaf.castShadow=true;
+  tree.add(leaf);
+ }
+ tree.position.set(x,0,z);
+ parent.add(tree);
+}
+
+function createIsland(x,z,r,seed){
+ const group=new THREE.Group();
+ group.position.set(x,0,z);
+ const sand=new THREE.Mesh(new THREE.CylinderGeometry(r,r*1.1,3,48),sandMat);
+ sand.position.y=-1.5;
+ sand.receiveShadow=true;
+ group.add(sand);
+ const land=new THREE.Mesh(new THREE.CylinderGeometry(r*.86,r*.99,8,48),grassMat);
+ land.position.y=1;
+ land.castShadow=true;
+ land.receiveShadow=true;
+ group.add(land);
+
+ const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ const treeCount=Math.floor(r*.18)+8;
+ for(let i=0;i<treeCount;i++){
+  const a=rand()*Math.PI*2;
+  const d=rand()*r*.7;
+  makeTree(group,Math.cos(a)*d,Math.sin(a)*d,.7+rand()*.65);
+ }
+ for(let i=0;i<Math.floor(r*.12);i++){
+  const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(1.5+rand()*3,1),rockMat);
+  const a=rand()*Math.PI*2,d=rand()*r*.7;
+  rock.position.set(Math.cos(a)*d,5,Math.sin(a)*d);
+  rock.scale.y=1.4;
+  rock.castShadow=true;
+  group.add(rock);
+ }
+ scene.add(group);
+ islands.push({x,z,r,group,discovered:false});
+ return group;
+}
+
+/* INFINITE-STYLE ISLAND GENERATION:
+   New island cells appear around the player's position. */
+function generateWorld(px,pz){
+ const cell=360;
+ const cx=Math.round(px/cell),cz=Math.round(pz/cell);
+ for(let ix=cx-2;ix<=cx+2;ix++){
+  for(let iz=cz-2;iz<=cz+2;iz++){
+   const id=ix+","+iz;
+   if(generated.has(id))continue;
+   generated.add(id);
+   let h=(ix*73856093^iz*19349663)>>>0;
+   const rand=()=>{h=(h*1664525+1013904223)>>>0;return h/4294967296;};
+   if(rand()<.5)continue;
+   const x=ix*cell+(rand()-.5)*150;
+   const z=iz*cell+(rand()-.5)*150;
+   const r=25+rand()*45;
+   createIsland(x,z,r,h);
+  }
+ }
+}
+
+/* BOAT */
+const boat=new THREE.Group();
+const hullMat=new THREE.MeshStandardMaterial({color:0x183e57,metalness:.35,roughness:.4});
+const hull=new THREE.Mesh(new THREE.BoxGeometry(4,1.1,9),hullMat);
+hull.position.y=.2;hull.castShadow=true;boat.add(hull);
+const bow=new THREE.Mesh(new THREE.ConeGeometry(2.1,3.4,4),hullMat);
+bow.rotation.x=Math.PI/2;bow.position.set(0,.2,5.4);boat.add(bow);
+const deck=new THREE.Mesh(new THREE.BoxGeometry(3.7,.3,6),sandMat);
+deck.position.y=.9;boat.add(deck);
+const cabin=new THREE.Mesh(new THREE.BoxGeometry(2.8,1.7,2.8),new THREE.MeshStandardMaterial({color:0xe5e1d2}));
+cabin.position.set(0,1.9,-.5);cabin.castShadow=true;boat.add(cabin);
+const glass=new THREE.Mesh(new THREE.BoxGeometry(2.85,.9,2.85),new THREE.MeshPhysicalMaterial({color:0x164d68,roughness:.15,metalness:.3}));
+glass.position.set(0,2.15,-.5);boat.add(glass);
+scene.add(boat);
+
+/* HUMAN-LIKE PROCEDURAL CHARACTER */
+const human=new THREE.Group();
+const skin=new THREE.MeshStandardMaterial({color:0xb77b52,roughness:.8});
+const shirt=new THREE.MeshStandardMaterial({color:0x1b4167,roughness:.8});
+const pants=new THREE.MeshStandardMaterial({color:0x26303b,roughness:.9});
+const boots=new THREE.MeshStandardMaterial({color:0x171c22});
+const hair=new THREE.MeshStandardMaterial({color:0x20201e});
+function capsule(radius,length,mat){
+ const g=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,length,12),mat);
+ body.position.y=0;
+ g.add(body);
+ return g;
+}
+const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.9,6,12),shirt);
+torso.position.y=2.25;human.add(torso);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.36,20,16),skin);
+head.position.y=3.25;human.add(head);
+const hairCap=new THREE.Mesh(new THREE.SphereGeometry(.37,16,10,0,Math.PI*2,0,Math.PI*.55),hair);
+hairCap.position.y=3.34;human.add(hairCap);
+const legs=[];
+const arms=[];
+for(const side of [-1,1]){
+ const leg=new THREE.Group();
+ const thigh=new THREE.Mesh(new THREE.CapsuleGeometry(.19,.65,5,10),pants);
+ thigh.position.y=-.45;leg.add(thigh);
+ const foot=new THREE.Mesh(new THREE.BoxGeometry(.34,.18,.5),boots);
+ foot.position.set(0,-.95,.1);leg.add(foot);
+ leg.position.set(side*.23,1.55,0);
+ human.add(leg);legs.push(leg);
+
+ const arm=new THREE.Group();
+ const upper=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.65,5,10),shirt);
+ upper.position.y=-.38;arm.add(upper);
+ const hand=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),skin);
+ hand.position.y=-.8;arm.add(hand);
+ arm.position.set(side*.58,2.65,0);
+ human.add(arm);arms.push(arm);
+}
+human.scale.setScalar(.9);
+human.position.set(0,1.1,-1);
+boat.add(human);
+
+/* TREASURE */
+const treasures=[];
+const gemMat=new THREE.MeshStandardMaterial({color:0x6cf4ff,emissive:0x0784b8,emissiveIntensity:1,metalness:.3,roughness:.2});
+for(let i=0;i<30;i++){
+ const group=new THREE.Group();
+ const gem=new THREE.Mesh(new THREE.OctahedronGeometry(2,1),gemMat);
+ gem.position.y=3;group.add(gem);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(3,.12,8,28),new THREE.MeshBasicMaterial({color:0x68eaff}));
+ ring.rotation.x=Math.PI/2;ring.position.y=2;group.add(ring);
+ const a=i*2.399,r=130+(i%7)*95;
+ group.position.set(Math.cos(a)*r,0,Math.sin(a)*r);
+ scene.add(group);
+ treasures.push({group,found:false});
+}
+
+/* WEATHER PARTICLES */
+const particlesCount=1600;
+const particleGeo=new THREE.BufferGeometry();
+const particlePositions=new Float32Array(particlesCount*3);
+for(let i=0;i<particlesCount;i++){
+ particlePositions[i*3]=(Math.random()-.5)*220;
+ particlePositions[i*3+1]=Math.random()*100;
+ particlePositions[i*3+2]=(Math.random()-.5)*220;
+}
+particleGeo.setAttribute("position",new THREE.BufferAttribute(particlePositions,3));
+const particles=new THREE.Points(particleGeo,new THREE.PointsMaterial({color:0xcceaff,size:.17,transparent:true,opacity:.65}));
+particles.visible=false;scene.add(particles);
+
+let weather="sunny";
+window.setWeather=function(w){
+ weather=w;
+ particles.visible=w==="rain"||w==="storm";
+ scene.fog.density=w==="fog"?.0025:w==="storm"?.001:.00035;
+ waterMat.uniforms.storm.value=w==="storm"?.9:w==="rain"?.3:0;
+ if(w==="night"){
+  sun.intensity=.12;hemi.intensity=.35;
+  scene.background.set(0x061326);
+  sky.material.uniforms.top.value.set(0x020b25);
+  sky.material.uniforms.horizon.value.set(0x162b42);
+ }else{
+  sun.intensity=w==="storm"?.5:w==="cloudy"?1.2:3;
+  hemi.intensity=w==="storm"?.5:1.5;
+  scene.background.set(w==="storm"?0x263d50:w==="fog"?0x9baeb7:0x87c9e8);
+  sky.material.uniforms.top.value.set(w==="storm"?0x243b52:0x07517c);
+  sky.material.uniforms.horizon.value.set(w==="storm"?0x607989:0x9bd7ed);
+ }
+ document.getElementById("weatherText").textContent=w.toUpperCase();
+ message("WEATHER: "+w.toUpperCase());
+};
+
+/* INPUT */
+const keys={};
+window.addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;});
+window.addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;});
+document.querySelectorAll("[data-key]").forEach(b=>{
+ const k=b.dataset.key;
+ b.addEventListener("pointerdown",e=>{e.preventDefault();keys[k]=true;});
+ ["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false));
+});
+let dragging=false,lastX=0,lastY=0,camYaw=0,camPitch=.25,camDist=17;
+renderer.domElement.addEventListener("pointerdown",e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;});
+window.addEventListener("pointerup",()=>dragging=false);
+window.addEventListener("pointermove",e=>{
+ if(!dragging)return;
+ camYaw-=(e.clientX-lastX)*.005;
+ camPitch=THREE.MathUtils.clamp(camPitch+(e.clientY-lastY)*.003,-.1,.8);
+ lastX=e.clientX;lastY=e.clientY;
+});
+renderer.domElement.addEventListener("wheel",e=>{
+ camDist=THREE.MathUtils.clamp(camDist+e.deltaY*.015,7,40);
+},{passive:true});
+
+/* GAME STATE */
+let started=false,paused=false,onBoat=true;
+let speed=0,heading=0,treasureCount=0,gameTime=0;
+let walkPhase=0;
+let noticeTimer;
+function message(s){
+ const el=document.getElementById("notice");
+ el.textContent=s;el.style.opacity=1;
+ clearTimeout(noticeTimer);
+ noticeTimer=setTimeout(()=>el.style.opacity=0,2200);
+}
+window.togglePause=function(){paused=!paused;message(paused?"PAUSED":"RESUMED");};
+
+/* CHARACTER AND BOAT CONTROL */
+function updatePlayer(dt,t){
+ const forward=(keys.w||keys.arrowup)?1:0;
+ const reverse=(keys.s||keys.arrowdown)?1:0;
+ const turn=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+ const boost=keys.shift?1.5:1;
+
+ if(onBoat){
+  const target=(forward*32-reverse*13)*boost;
+  speed=THREE.MathUtils.damp(speed,target,1.6,dt);
+  heading-=turn*dt*(.35+Math.abs(speed)*.024);
+  boat.rotation.y=heading;
+  boat.position.x+=Math.sin(heading)*speed*dt;
+  boat.position.z+=Math.cos(heading)*speed*dt;
+  boat.position.y=Math.sin(t*1.7)*.35+Math.sin(t*.9)*.2;
+  boat.rotation.z=THREE.MathUtils.damp(boat.rotation.z,-turn*.08,.9,dt);
+  human.position.set(0,1.1+Math.sin(t*1.7)*.15,-1);
+  human.rotation.y=0;
+  human.visible=true;
+  for(const leg of legs)leg.rotation.x=Math.sin(t*1.7)*.04;
+  for(const arm of arms)arm.rotation.x=Math.sin(t*1.7)*.05;
+ }else{
+  const move=(forward-reverse)*boost;
+  speed=THREE.MathUtils.damp(speed,move*10,5,dt);
+  heading-=turn*dt*1.8;
+  human.rotation.y=heading;
+  human.position.x+=Math.sin(heading)*speed*dt;
+  human.position.z+=Math.cos(heading)*speed*dt;
+  human.position.y=1.1+Math.abs(Math.sin(walkPhase))*0.08;
+  walkPhase+=Math.abs(speed)*dt*.8;
+  legs[0].rotation.x=Math.sin(walkPhase)*.65;
+  legs[1].rotation.x=-Math.sin(walkPhase)*.65;
+  arms[0].rotation.x=-Math.sin(walkPhase)*.55;
+  arms[1].rotation.x=Math.sin(walkPhase)*.55;
+  boat.position.x=THREE.MathUtils.damp(boat.position.x,human.position.x,3,dt);
+  boat.position.z=THREE.MathUtils.damp(boat.position.z,human.position.z,3,dt);
+  boat.rotation.y=heading;
+  boat.position.y=Math.sin(t)*.3;
+ }
+ generateWorld(boat.position.x,boat.position.z);
+}
+
+/* INTERACT */
+window.interact=function(){
+ if(onBoat){
+  onBoat=false;
+  human.position.set(boat.position.x,1.1,boat.position.z-3);
+  human.rotation.y=heading;
+  message("YOU LEFT THE BOAT");
+ }else{
+  const d=Math.hypot(human.position.x-boat.position.x,human.position.z-boat.position.z);
+  if(d<13){
+   onBoat=true;
+   speed=0;
+   message("BOAT CONTROL ENABLED");
+  }else message("MOVE CLOSER TO YOUR BOAT");
+ }
+};
+window.addEventListener("keydown",e=>{
+ if(e.key.toLowerCase()==="e"&&!e.repeat)interact();
+});
+
+/* CAMERA */
+function updateCamera(dt){
+ const subject=onBoat?boat:human;
+ const x=subject.position.x,y=subject.position.y+2.5,z=subject.position.z;
+ const h=onBoat?heading:heading;
+ const hor=Math.cos(camPitch)*camDist;
+ const desired=new THREE.Vector3(
+  x+Math.sin(h+camYaw)*hor,
+  y+Math.sin(camPitch)*camDist+2,
+  z+Math.cos(h+camYaw)*hor
+ );
+ camera.position.lerp(desired,1-Math.exp(-4*dt));
+ camera.lookAt(x,y,z);
+}
+
+/* COLLECT TREASURES */
+function updateTreasures(t){
+ const subject=onBoat?boat:human;
+ for(const tr of treasures){
+  if(tr.found)continue;
+  tr.group.position.y=1.5+Math.sin(t*2)*.5;
+  tr.group.rotation.y+=.01;
+  if(subject.position.distanceTo(tr.group.position)<9){
+   tr.found=true;tr.group.visible=false;
+   treasureCount++;
+   message("TREASURE DISCOVERED!");
+  }
+ }
+}
+
+/* WEATHER */
+function updateWeather(dt){
+ if(!particles.visible)return;
+ const a=particleGeo.attributes.position;
+ for(let i=0;i<particlesCount;i++){
+  let y=a.getY(i)-(weather==="storm"?55:35)*dt;
+  if(y<0)y=95;
+  a.setY(i,y);
+  if(Math.abs(a.getX(i)-boat.position.x)>110)a.setX(i,boat.position.x+(Math.random()-.5)*210);
+  if(Math.abs(a.getZ(i)-boat.position.z)>110)a.setZ(i,boat.position.z+(Math.random()-.5)*210);
+ }
+ a.needsUpdate=true;
+}
+
+/* MAP */
+function drawMap(){
+ const c=document.getElementById("map"),ctx=c.getContext("2d");
+ ctx.clearRect(0,0,300,300);
+ ctx.fillStyle="#075078";ctx.fillRect(0,0,300,300);
+ const px=boat.position.x,pz=boat.position.z,scale=.15;
+ for(const i of islands){
+  const x=150+(i.x-px)*scale,z=150+(i.z-pz)*scale;
+  if(x< -40||x>340||z< -40||z>340)continue;
+  ctx.fillStyle="#a9a16b";ctx.beginPath();
+  ctx.arc(x,z,Math.max(3,i.r*scale),0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#39794a";ctx.beginPath();
+  ctx.arc(x,z,Math.max(2,i.r*scale*.7),0,Math.PI*2);ctx.fill();
+ }
+ for(const tr of treasures){
+  if(tr.found)continue;
+  const x=150+(tr.group.position.x-px)*scale;
+  const z=150+(tr.group.position.z-pz)*scale;
+  if(x>0&&x<300&&z>0&&z<300){
+   ctx.fillStyle="#66efff";ctx.fillRect(x-2,z-2,4,4);
+  }
+ }
+ ctx.fillStyle="white";ctx.beginPath();ctx.arc(150,150,5,0,Math.PI*2);ctx.fill();
+}
+
+/* HUD */
+let mapTick=0,hudTick=0;
+function updateHUD(){
+ document.getElementById("mode").textContent=onBoat?"BOAT":"ON FOOT";
+ document.getElementById("speed").textContent=Math.round(Math.abs(speed)*3.6)+" km/h";
+ document.getElementById("islands").textContent=islands.length;
+ document.getElementById("treasures").textContent=treasureCount+"/30";
+ document.getElementById("fill").style.width=treasureCount/30*100+"%";
+ document.getElementById("missionText").textContent=
+  treasureCount===30?"All 30 treasures discovered! Keep exploring.":
+  "Find 30 hidden treasures across the expanding ocean world.";
+ document.getElementById("time").textContent=
+  String(Math.floor(gameTime%24)).padStart(2,"0")+":00";
+}
+
+/* SAVE AND LOAD */
+window.saveGame=function(){
+ const data={
+  x:boat.position.x,z:boat.position.z,heading,
+  onBoat,treasureCount,
+  found:treasures.map(t=>t.found),
+  weather,gameTime
+ };
+ localStorage.setItem("PANTHER_OCEAN_V14",JSON.stringify(data));
+ message("GAME SAVED");
+};
+window.loadGame=function(){
+ const raw=localStorage.getItem("PANTHER_OCEAN_V14");
+ if(!raw){message("NO SAVE FOUND");return;}
+ try{
+  const d=JSON.parse(raw);
+  boat.position.set(d.x,0,d.z);
+  human.position.set(d.x,1.1,d.z-3);
+  heading=d.heading||0;
+  onBoat=d.onBoat!==false;
+  treasureCount=d.treasureCount||0;
+  gameTime=d.gameTime||0;
+  treasures.forEach((t,i)=>{t.found=!!d.found?.[i];t.group.visible=!t.found;});
+  setWeather(d.weather||"sunny");
+  generateWorld(d.x,d.z);
+  updateHUD();
+  message("GAME LOADED");
+ }catch(e){message("SAVE FILE ERROR");}
+};
+
+/* QUALITY */
+window.setQuality=function(q){
+ const scale=q==="high"?1.3:q==="ultra"?1.8:2.2;
+ renderer.setPixelRatio(Math.min(devicePixelRatio*scale/1.3,2.5));
+ renderer.setSize(innerWidth,innerHeight);
+ sun.shadow.mapSize.setScalar(q==="high"?2048:q==="ultra"?3072:4096);
+ sun.shadow.map?.dispose();
+ sun.shadow.map=null;
+ sun.shadow.needsUpdate=true;
+ message(q.toUpperCase()+" GRAPHICS");
+};
+
+/* START */
+document.getElementById("startBtn").onclick=()=>{
+ started=true;
+ document.getElementById("start").style.display="none";
+ generateWorld(0,0);
+ message("WELCOME TO PANTHER OCEAN");
+};
+
+/* RESIZE */
+window.addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+
+/* MAIN LOOP */
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ const t=clock.elapsedTime;
+ if(started&&!paused){
+  gameTime+=dt/180;
+  waterMat.uniforms.time.value=t;
+  updatePlayer(dt,t);
+  updateTreasures(t);
+  updateWeather(dt);
+  mapTick+=dt;hudTick+=dt;
+  if(mapTick>.3){drawMap();mapTick=0;}
+  if(hudTick>.25){updateHUD();hudTick=0;}
+ }
+ updateCamera(Math.max(dt,.001));
+ renderer.render(scene,camera);
+}
+generateWorld(0,0);
+drawMap();
+updateHUD();
+animate();
+</script>
+</body>
+</html>
